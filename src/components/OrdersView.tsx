@@ -88,6 +88,11 @@ export default function OrdersView({
   const [delPhotoPreview, setDelPhotoPreview] = useState<string | null>(null);
   const [delBusy, setDelBusy] = useState(false);
 
+  // Inline Panel: Pembatalan PO (Otorisasi Manager / Direktur)
+  const [cancelOrder, setCancelOrder] = useState<any | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelBusy, setCancelBusy] = useState(false);
+
   // Compute Target Sales summary
   const totalTarget = useMemo(
     () => salesTeam.reduce((acc, s) => acc + (s.monthly_target || 0), 0) || 315000000,
@@ -126,18 +131,34 @@ export default function OrdersView({
     }
   };
 
-  const handleCancelOrder = async (order: any) => {
-    if (!confirm(`Batalkan PO ${order.order_no}?`)) return;
+  const openCancelPanel = (order: any) => {
+    setDeliveryOrder(null);
+    setCancelOrder(order);
+    setCancelReason("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleConfirmCancelOrder = async () => {
+    if (!cancelOrder || !cancelReason.trim()) return;
+    setCancelBusy(true);
     try {
-      await apiFetch(`/api/v1/orders/${order.id}/cancel`, { method: "POST" });
-      onNotify(`PO ${order.order_no} dibatalkan.`);
+      await apiFetch(`/api/v1/orders/${cancelOrder.id}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({ reason: cancelReason.trim() }),
+      });
+      onNotify(`PO ${cancelOrder.order_no} dibatalkan & stok gudang otomatis dikembalikan.`);
+      setCancelOrder(null);
+      setCancelReason("");
       await onRefresh();
     } catch (e: any) {
       onNotify("Gagal membatalkan PO: " + e.message);
+    } finally {
+      setCancelBusy(false);
     }
   };
 
   const openDeliveryPanel = (order: any) => {
+    setCancelOrder(null);
     setDeliveryOrder(order);
     setDelNotes("");
     setDelPayAmount("0");
@@ -315,6 +336,81 @@ export default function OrdersView({
           })}
         </div>
       </div>
+
+      {/* INLINE PANEL: PEMBATALAN PO · OTORISASI MANAGER / DIREKTUR */}
+      {cancelOrder && (
+        <div className="bg-white rounded-2xl p-6 shadow-md border border-slate-200 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="text-[11px] font-bold tracking-wider uppercase text-rose-600">
+                Pembatalan PO · Otorisasi Manager / Direktur
+              </div>
+              <h2 className="text-base font-bold text-slate-900 mt-0.5">
+                Batalkan {cancelOrder.order_no} — {cancelOrder.kiosk?.name || "-"}
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Stok gudang akan dikembalikan otomatis, plafon kredit kios dipulihkan, dan PO ini dikeluarkan dari omzet &amp; target sales.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCancelOrder(null)}
+              className="px-3 py-1.5 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            >
+              Batal
+            </button>
+          </div>
+
+          <div className="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 space-y-2.5">
+            <div className="text-xs font-semibold text-slate-700">
+              Stok produk yang akan otomatis dikembalikan ke gudang:
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {(cancelOrder.items || []).map((it: any) => (
+                <div
+                  key={it.id}
+                  className="bg-white border border-slate-200/80 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2"
+                >
+                  <span className="text-xs font-bold text-slate-800">{it.product_name}</span>
+                  <span className="text-xs font-mono font-bold text-emerald-600 whitespace-nowrap">
+                    +{it.qty} {it.unit}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Alasan Pembatalan PO (Wajib untuk Audit Log)
+            </label>
+            <input
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="Contoh: Kios menjadwal ulang musim tanam / revisi item PO"
+              className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-rose-400"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setCancelOrder(null)}
+              className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl"
+            >
+              Tutup
+            </button>
+            <button
+              type="button"
+              disabled={!cancelReason.trim() || cancelBusy}
+              onClick={handleConfirmCancelOrder}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:bg-rose-300 text-white text-xs font-bold rounded-xl shadow-sm transition"
+            >
+              {cancelBusy ? "Memproses..." : "Konfirmasi Batalkan PO & Kembalikan Stok"}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* INLINE PANEL: KONFIRMASI PENGIRIMAN & SURAT JALAN (Screenshots 5 & 6) */}
       {deliveryOrder && (
@@ -680,7 +776,7 @@ export default function OrdersView({
                         )}
                         {canCancel && userRole !== "sales" && (
                           <button
-                            onClick={() => handleCancelOrder(o)}
+                            onClick={() => openCancelPanel(o)}
                             className="px-3.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-semibold transition"
                           >
                             Batalkan PO

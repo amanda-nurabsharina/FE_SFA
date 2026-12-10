@@ -12,6 +12,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import { formatDate, formatIDR } from "@/lib/format";
 import OrderDetailModal from "@/components/OrderDetailModal";
+import InvoicePDFModal from "@/components/InvoicePDFModal";
 
 type SubTab = "piutang" | "setoran";
 type ARFilter = "aktif" | "jatuh_tempo" | "lunas" | "semua";
@@ -48,6 +49,7 @@ export default function PenagihanView({
   const [subTab, setSubTab] = useState<SubTab>(initialSubTab);
   const [arFilter, setArFilter] = useState<ARFilter>("aktif");
   const [detailOrder, setDetailOrder] = useState<any | null>(null);
+  const [invoiceModal, setInvoiceModal] = useState<{ order: any; payment: any } | null>(null);
 
   // Batch Cash Deposit Verification state (Tab 2: Setoran Tunai)
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -132,6 +134,7 @@ export default function PenagihanView({
       for (const p of o.payments || []) {
         list.push({
           ...p,
+          parent_order: o,
           order_no: o.order_no,
           kiosk_name: o.kiosk?.name || "-",
           sales_name: o.sales?.name || "-",
@@ -500,7 +503,7 @@ export default function PenagihanView({
                           </td>
                           <td className="px-5 py-3.5 text-right whitespace-nowrap">
                             <button
-                              onClick={() => window.print()}
+                              onClick={() => setInvoiceModal({ order: p.parent_order, payment: p })}
                               className="px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1"
                             >
                               <FileText className="w-3 h-3" /> Invoice PDF
@@ -825,6 +828,14 @@ export default function PenagihanView({
             await onRefresh();
           }}
           onNotify={onNotify}
+        />
+      )}
+
+      {invoiceModal && (
+        <InvoicePDFModal
+          order={invoiceModal.order}
+          payment={invoiceModal.payment}
+          onClose={() => setInvoiceModal(null)}
         />
       )}
     </div>

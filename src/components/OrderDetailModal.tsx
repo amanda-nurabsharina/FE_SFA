@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Download, ExternalLink, FileText, Lock, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatDate, formatIDR } from "@/lib/format";
+import InvoicePDFModal from "@/components/InvoicePDFModal";
 
 function getOverdueDays(order: any): number {
   if (!order.due_date || order.payment_status === "lunas" || order.payment_status === "dibatalkan") return 0;
@@ -58,6 +59,7 @@ export default function OrderDetailModal({
   onNotify: (msg: string) => void;
 }) {
   const [detailTab, setDetailTab] = useState<"ringkasan" | "dokumen">("ringkasan");
+  const [invoicePayment, setInvoicePayment] = useState<any | null>(null);
   const [showPayForm, setShowPayForm] = useState(false);
   const [payAmount, setPayAmount] = useState("");
   const [payMethod, setPayMethod] = useState("Transfer Bank");
@@ -394,7 +396,7 @@ export default function OrderDetailModal({
                       <div className="flex items-center gap-2 pt-1">
                         <button
                           type="button"
-                          onClick={() => window.print()}
+                          onClick={() => setInvoicePayment(p)}
                           className="px-2.5 py-1 bg-sky-50 text-sky-700 border border-sky-200 rounded-lg text-[11px] font-semibold flex items-center gap-1"
                         >
                           <FileText className="w-3 h-3" /> Invoice PDF
@@ -613,6 +615,14 @@ export default function OrderDetailModal({
           )}
         </div>
       </div>
+
+      {invoicePayment && (
+        <InvoicePDFModal
+          order={order}
+          payment={invoicePayment}
+          onClose={() => setInvoicePayment(null)}
+        />
+      )}
     </div>
   );
 }

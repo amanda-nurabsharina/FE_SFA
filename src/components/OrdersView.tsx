@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatDate, formatIDR, formatShortIDR } from "@/lib/format";
+import OrderDetailModal from "@/components/OrderDetailModal";
 
 type FilterTab = "semua" | "menunggu" | "belum_lunas" | "parsial" | "lunas" | "dibatalkan";
 
@@ -69,13 +70,6 @@ export default function OrdersView({
 
   // Detail & Riwayat Modal
   const [detailOrder, setDetailOrder] = useState<any | null>(null);
-  const [detailTab, setDetailTab] = useState<"ringkasan" | "dokumen">("ringkasan");
-  const [showPayForm, setShowPayForm] = useState(false);
-  const [payAmount, setPayAmount] = useState("");
-  const [payMethod, setPayMethod] = useState("Transfer Bank");
-  const [payReceiver, setPayReceiver] = useState("");
-  const [payNotes, setPayNotes] = useState("");
-  const [payBusy, setPayBusy] = useState(false);
 
   // Inline Panel: Konfirmasi Pengiriman & Surat Jalan (Screenshots 5 & 6)
   const [deliveryOrder, setDeliveryOrder] = useState<any | null>(null);
@@ -226,37 +220,6 @@ export default function OrdersView({
       onNotify("Gagal konfirmasi pengiriman: " + e.message);
     } finally {
       setDelBusy(false);
-    }
-  };
-
-  const handleRecordPayment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!detailOrder) return;
-    const amt = parseFloat(payAmount);
-    if (!amt || amt <= 0) return;
-    setPayBusy(true);
-    try {
-      const res = await apiFetch(`/api/v1/orders/${detailOrder.id}/payments`, {
-        method: "POST",
-        body: JSON.stringify({
-          amount: amt,
-          payment_method: payMethod,
-          receiver_name: payReceiver,
-          notes: payNotes,
-          latitude: detailOrder.latitude || -6.2654,
-          longitude: detailOrder.longitude || 107.5582,
-        }),
-      });
-      setDetailOrder(res.data);
-      setShowPayForm(false);
-      setPayAmount("");
-      setPayNotes("");
-      onNotify(`Pembayaran ${formatIDR(amt)} berhasil dicatat.`);
-      await onRefresh();
-    } catch (err: any) {
-      onNotify("Gagal catat pembayaran: " + err.message);
-    } finally {
-      setPayBusy(false);
     }
   };
 
@@ -757,11 +720,7 @@ export default function OrdersView({
                     <td className="px-5 py-4 text-right whitespace-nowrap">
                       <div className="inline-flex flex-col items-end gap-1.5">
                         <button
-                          onClick={() => {
-                            setDetailOrder(o);
-                            setDetailTab("ringkasan");
-                            setShowPayForm(false);
-                          }}
+                          onClick={() => setDetailOrder(o)}
                           className="px-3.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-xl text-xs font-semibold transition"
                         >
                           Detail &amp; Riwayat
@@ -799,378 +758,16 @@ export default function OrdersView({
         </div>
       </div>
 
-      {/* MODAL DETAIL & RIWAYAT (Screenshots 2 & 3) */}
       {detailOrder && (
-        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-            {/* Dark Navy Header */}
-            <div className="bg-[#0B1628] text-white p-6 space-y-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <h3 className="text-lg font-extrabold tracking-tight">{detailOrder.order_no}</h3>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${getPaymentLabel(detailOrder).darkBadge}`}>
-                      {getPaymentLabel(detailOrder).text}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-300 mt-1">
-                    {detailOrder.kiosk?.name} ({detailOrder.kiosk?.city}) · Pembuat PO:{" "}
-                    <b className="text-white">{detailOrder.sales?.name}</b>
-                  </p>
-                </div>
-                <button
-                  onClick={() => setDetailOrder(null)}
-                  className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <div className="inline-flex bg-slate-800/80 p-1 rounded-xl gap-1">
-                  <button
-                    onClick={() => setDetailTab("ringkasan")}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
-                      detailTab === "ringkasan" ? "bg-white text-slate-900" : "text-slate-300 hover:text-white"
-                    }`}
-                  >
-                    Ringkasan
-                  </button>
-                  <button
-                    onClick={() => setDetailTab("dokumen")}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
-                      detailTab === "dokumen" ? "bg-white text-slate-900" : "text-slate-300 hover:text-white"
-                    }`}
-                  >
-                    <FileText className="w-3.5 h-3.5" /> Dokumen PO
-                  </button>
-                </div>
-
-                <button
-                  onClick={() => window.print()}
-                  className="px-3.5 py-1.5 bg-sky-400 hover:bg-sky-300 text-slate-950 rounded-xl text-xs font-bold flex items-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" /> PDF
-                </button>
-              </div>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-6 overflow-y-auto space-y-5 flex-1">
-              {detailTab === "ringkasan" ? (
-                <>
-                  {/* Progress Pelunasan */}
-                  {(() => {
-                    const paid = detailOrder.paid_amount || 0;
-                    const rem = detailOrder.remaining_amount ?? Math.max(0, detailOrder.subtotal - paid);
-                    const pct = detailOrder.subtotal > 0 ? Math.round((paid / detailOrder.subtotal) * 100) : 0;
-                    return (
-                      <div className="border border-slate-200 rounded-2xl p-4 space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span className="font-bold text-slate-800">Progress Pelunasan ({pct}%)</span>
-                          <span className="text-[11px] text-slate-500">
-                            Dibuat {formatDate(detailOrder.order_date)}
-                            {detailOrder.received_at ? ` · Diterima ${formatDate(detailOrder.received_at)}` : ""} · Tempo{" "}
-                            {formatDate(detailOrder.due_date)} (Tempo {detailOrder.payment_term_days} Hari)
-                          </span>
-                        </div>
-                        <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                          <div className="h-full bg-sky-600 rounded-full" style={{ width: `${Math.min(100, pct)}%` }} />
-                        </div>
-                        <div className="grid grid-cols-3 gap-3 pt-1">
-                          <div>
-                            <div className="text-[11px] text-slate-500">Total PO</div>
-                            <div className="text-sm font-extrabold text-slate-900">{formatIDR(detailOrder.subtotal)}</div>
-                          </div>
-                          <div>
-                            <div className="text-[11px] text-slate-500">Terbayar</div>
-                            <div className="text-sm font-extrabold text-emerald-600">{formatIDR(paid)}</div>
-                          </div>
-                          <div className="text-right">
-                            <div className="text-[11px] text-slate-500">Sisa</div>
-                            <div className="text-sm font-extrabold text-rose-600">{formatIDR(rem)}</div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  {/* Status Kirim & Lokasi */}
-                  <div className="text-xs text-slate-600 space-y-1">
-                    <div>
-                      Status Kirim: <b className="text-slate-900 capitalize">{detailOrder.shipping_status}</b> · Catatan PO:{" "}
-                      {detailOrder.notes || "-"}
-                    </div>
-                    {detailOrder.delivery_notes && (
-                      <div>Catatan Pengiriman: <b className="text-slate-800">{detailOrder.delivery_notes}</b></div>
-                    )}
-                    <a
-                      href={`https://maps.google.com/?q=${detailOrder.delivery_lat || detailOrder.latitude || -6.2654},${detailOrder.delivery_lng || detailOrder.longitude || 107.5582}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-sky-600 font-medium hover:underline"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" /> Lokasi Pengiriman (
-                      {Number(detailOrder.delivery_lat || detailOrder.latitude || -6.2654).toFixed(4)},{" "}
-                      {Number(detailOrder.delivery_lng || detailOrder.longitude || 107.5582).toFixed(4)})
-                    </a>
-                  </div>
-
-                  {/* Tabel Produk Santani */}
-                  <div className="border border-slate-200 rounded-2xl overflow-hidden">
-                    <table className="w-full text-xs text-left">
-                      <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
-                        <tr>
-                          <th className="px-4 py-2.5">Produk Santani</th>
-                          <th className="px-3 py-2.5 text-center">Qty</th>
-                          <th className="px-4 py-2.5 text-right">Harga</th>
-                          <th className="px-4 py-2.5 text-right">Subtotal</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {(detailOrder.items || []).map((it: any) => (
-                          <tr key={it.id}>
-                            <td className="px-4 py-3">
-                              <div className="font-bold text-slate-900">{it.product_name}</div>
-                              <div className="text-[11px] text-slate-400">
-                                {it.product_sku} · {it.unit}
-                              </div>
-                            </td>
-                            <td className="px-3 py-3 text-center font-semibold">{it.qty}</td>
-                            <td className="px-4 py-3 text-right">
-                              <div className="font-semibold text-slate-800">{formatIDR(it.unit_price)}</div>
-                              <div className="text-[10px] text-slate-400">HPP {formatIDR(it.hpp_snapshot)}</div>
-                            </td>
-                            <td className="px-4 py-3 text-right font-bold text-slate-900">{formatIDR(it.line_total)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* Snapshot HPP & Estimasi Laba Kotor (Internal) */}
-                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                        <Lock className="w-3.5 h-3.5 text-slate-500" /> Snapshot HPP &amp; Estimasi Laba Kotor (Internal)
-                      </span>
-                      <span className="text-[11px] text-slate-400">
-                        Terkunci saat PO dibuat · Tidak tampil di dokumen/PDF kios
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-3 pt-1">
-                      <div>
-                        <div className="text-[11px] text-slate-500">Total HPP PO</div>
-                        <div className="text-sm font-bold text-slate-900">{formatIDR(detailOrder.total_hpp)}</div>
-                      </div>
-                      <div>
-                        <div className="text-[11px] text-slate-500">Est. Laba Kotor</div>
-                        <div className="text-sm font-bold text-emerald-600">{formatIDR(detailOrder.estimated_profit)}</div>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-[11px] text-slate-500">Margin PO</div>
-                        <div className="text-sm font-bold text-emerald-600">
-                          {detailOrder.subtotal > 0
-                            ? `${Math.round((detailOrder.estimated_profit / detailOrder.subtotal) * 100)}%`
-                            : "0%"}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Riwayat Pembayaran + Terima Bayar */}
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h4 className="font-bold text-sm text-slate-900">
-                        Riwayat Pembayaran ({(detailOrder.payments || []).length})
-                      </h4>
-                      {(detailOrder.remaining_amount ?? detailOrder.subtotal) > 0 &&
-                        detailOrder.payment_status !== "dibatalkan" && (
-                          <button
-                            onClick={() => {
-                              setShowPayForm(!showPayForm);
-                              setPayAmount(String(detailOrder.remaining_amount ?? detailOrder.subtotal));
-                            }}
-                            className="px-4 py-2 bg-[#0B1628] hover:bg-slate-800 text-white text-xs font-semibold rounded-xl"
-                          >
-                            Terima Bayar
-                          </button>
-                        )}
-                    </div>
-
-                    {showPayForm && (
-                      <form
-                        onSubmit={handleRecordPayment}
-                        className="bg-sky-50/70 border border-sky-200 rounded-2xl p-4 space-y-3"
-                      >
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                          <div>
-                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Nominal (Rp)</label>
-                            <input
-                              type="number"
-                              required
-                              min={1}
-                              value={payAmount}
-                              onChange={(e) => setPayAmount(e.target.value)}
-                              className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Metode</label>
-                            <select
-                              value={payMethod}
-                              onChange={(e) => setPayMethod(e.target.value)}
-                              className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white"
-                            >
-                              <option>Transfer Bank</option>
-                              <option>Tunai</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Penerima / Penagih</label>
-                            <input
-                              value={payReceiver}
-                              onChange={(e) => setPayReceiver(e.target.value)}
-                              placeholder="Kosongkan = user login"
-                              className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white"
-                            />
-                          </div>
-                        </div>
-                        <input
-                          value={payNotes}
-                          onChange={(e) => setPayNotes(e.target.value)}
-                          placeholder="Catatan pembayaran (misal: Transfer BCA / Tunai lintas sales)"
-                          className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white"
-                        />
-                        <div className="flex justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setShowPayForm(false)}
-                            className="px-3 py-1.5 text-xs font-semibold text-slate-600"
-                          >
-                            Batal
-                          </button>
-                          <button
-                            type="submit"
-                            disabled={payBusy}
-                            className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl"
-                          >
-                            {payBusy ? "Menyimpan..." : "Simpan Pembayaran"}
-                          </button>
-                        </div>
-                      </form>
-                    )}
-
-                    {(detailOrder.payments || []).length === 0 ? (
-                      <div className="text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl p-6 text-center">
-                        Belum ada riwayat pembayaran untuk PO ini.
-                      </div>
-                    ) : (
-                      (detailOrder.payments || []).map((p: any) => (
-                        <div key={p.id} className="border border-slate-200 rounded-2xl p-4 space-y-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-bold text-slate-900 text-xs">
-                                Tahap #{p.stage_no} · {p.balance_after <= 0 ? "Lunas" : "Parsial"}
-                              </span>
-                              <span
-                                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
-                                  p.payment_method === "Tunai"
-                                    ? "bg-amber-50 text-amber-700"
-                                    : "bg-sky-50 text-sky-700"
-                                }`}
-                              >
-                                {p.payment_method}
-                              </span>
-                            </div>
-                            <span className="font-extrabold text-emerald-600 text-sm">+{formatIDR(p.amount)}</span>
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            {new Date(p.paid_at).toLocaleString("id-ID", {
-                              day: "2-digit",
-                              month: "short",
-                              year: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </div>
-                          <div className="text-xs text-slate-700">
-                            Penerima: <b className="text-slate-900">{p.receiver_name}</b>{" "}
-                            {p.is_cross_sales && <span className="text-sky-600 font-semibold">(Lintas sales)</span>}
-                          </div>
-                          {p.notes && <div className="text-xs text-slate-600">{p.notes}</div>}
-                          <div className="text-xs text-slate-500">
-                            Saldo: {formatIDR(p.balance_before)} → <b className="text-slate-900">{formatIDR(p.balance_after)}</b>
-                          </div>
-                          <div className="flex items-center gap-2 pt-1">
-                            <button
-                              type="button"
-                              onClick={() => window.print()}
-                              className="px-2.5 py-1 bg-sky-50 text-sky-700 border border-sky-200 rounded-lg text-[11px] font-semibold flex items-center gap-1"
-                            >
-                              <FileText className="w-3 h-3" /> Invoice PDF
-                            </button>
-                            <a
-                              href={`https://maps.google.com/?q=${p.latitude || detailOrder.latitude || -6.2654},${p.longitude || detailOrder.longitude || 107.5582}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="px-2.5 py-1 bg-white text-slate-700 border border-slate-200 rounded-lg text-[11px] font-semibold flex items-center gap-1"
-                            >
-                              <ExternalLink className="w-3 h-3" /> Peta
-                            </a>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </>
-              ) : (
-                /* TAB DOKUMEN PO (Clean Kios Invoice — No HPP) */
-                <div className="border border-slate-200 rounded-2xl p-6 space-y-4">
-                  <div className="flex justify-between items-start border-b border-slate-200 pb-4">
-                    <div>
-                      <div className="font-extrabold text-base text-slate-900">PT SANTANI AGRO PERKASA</div>
-                      <div className="text-xs text-slate-500">Dokumen Purchase Order Kios</div>
-                    </div>
-                    <div className="text-right text-xs">
-                      <div className="font-bold text-slate-900">{detailOrder.order_no}</div>
-                      <div className="text-slate-500">Tanggal: {formatDate(detailOrder.order_date)}</div>
-                      <div className="text-slate-500">Jatuh Tempo: {formatDate(detailOrder.due_date)}</div>
-                    </div>
-                  </div>
-                  <div className="text-xs">
-                    <div className="text-slate-500">Kepada Yth:</div>
-                    <div className="font-bold text-slate-900">{detailOrder.kiosk?.name}</div>
-                    <div className="text-slate-600">{detailOrder.kiosk?.address}, {detailOrder.kiosk?.city}</div>
-                  </div>
-                  <table className="w-full text-xs text-left border-t border-b border-slate-200">
-                    <thead className="bg-slate-50 text-slate-600">
-                      <tr>
-                        <th className="py-2 px-3">Produk</th>
-                        <th className="py-2 px-3 text-center">Qty</th>
-                        <th className="py-2 px-3 text-right">Harga Satuan</th>
-                        <th className="py-2 px-3 text-right">Total</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {(detailOrder.items || []).map((it: any) => (
-                        <tr key={it.id}>
-                          <td className="py-2.5 px-3 font-medium">{it.product_name}</td>
-                          <td className="py-2.5 px-3 text-center">{it.qty} {it.unit}</td>
-                          <td className="py-2.5 px-3 text-right">{formatIDR(it.unit_price)}</td>
-                          <td className="py-2.5 px-3 text-right font-semibold">{formatIDR(it.line_total)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <div className="flex justify-end text-sm font-extrabold text-slate-900">
-                    Total Tagihan: {formatIDR(detailOrder.subtotal)}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <OrderDetailModal
+          order={detailOrder}
+          onClose={() => setDetailOrder(null)}
+          onUpdated={async (updated) => {
+            setDetailOrder(updated);
+            await onRefresh();
+          }}
+          onNotify={onNotify}
+        />
       )}
     </div>
   );

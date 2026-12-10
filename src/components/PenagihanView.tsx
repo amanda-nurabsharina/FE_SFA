@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatDate, formatIDR } from "@/lib/format";
+import OrderDetailModal from "@/components/OrderDetailModal";
 
 type SubTab = "piutang" | "setoran";
 type ARFilter = "aktif" | "jatuh_tempo" | "lunas" | "semua";
@@ -46,6 +47,7 @@ export default function PenagihanView({
 }) {
   const [subTab, setSubTab] = useState<SubTab>(initialSubTab);
   const [arFilter, setArFilter] = useState<ARFilter>("aktif");
+  const [detailOrder, setDetailOrder] = useState<any | null>(null);
 
   // Batch Cash Deposit Verification state (Tab 2: Setoran Tunai)
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -419,7 +421,7 @@ export default function PenagihanView({
                           <td className={`px-4 py-3.5 font-bold whitespace-nowrap ${statusCls}`}>{statusText}</td>
                           <td className="px-5 py-3.5 text-right whitespace-nowrap">
                             <button
-                              onClick={onOpenOrders}
+                              onClick={() => setDetailOrder(o)}
                               className="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-xl text-xs font-semibold"
                             >
                               Detail &amp; Riwayat
@@ -812,6 +814,18 @@ export default function PenagihanView({
             </div>
           </div>
         </div>
+      )}
+
+      {detailOrder && (
+        <OrderDetailModal
+          order={detailOrder}
+          onClose={() => setDetailOrder(null)}
+          onUpdated={async (updated) => {
+            setDetailOrder(updated);
+            await onRefresh();
+          }}
+          onNotify={onNotify}
+        />
       )}
     </div>
   );

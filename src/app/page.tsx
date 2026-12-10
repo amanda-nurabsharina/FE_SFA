@@ -33,6 +33,7 @@ import OrdersView from "@/components/OrdersView";
 import PenagihanView from "@/components/PenagihanView";
 import HutangView from "@/components/HutangView";
 import VendorView from "@/components/VendorView";
+import KiosView from "@/components/KiosView";
 
 type RoleType = "direktur" | "manager" | "sales" | "admin";
 type NavKey =
@@ -374,8 +375,8 @@ export default function SantaniSFAPage() {
           </div>
         )}
 
-        {/* TOP HEADER (hidden on Pesanan, Penagihan, Hutang & Vendor because they have their own headers) */}
-        {activeNav !== "pesanan" && activeNav !== "penagihan" && activeNav !== "hutang" && activeNav !== "vendor" && (
+        {/* TOP HEADER (hidden on custom views that have their own headers) */}
+        {!["pesanan", "penagihan", "hutang", "vendor", "kios"].includes(activeNav) && (
         <header className="flex flex-wrap items-start justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">
@@ -636,35 +637,14 @@ export default function SantaniSFAPage() {
               />
             )}
 
-            {/* ========== MASTER KIOS ========== */}
+            {/* ========== MASTER KIOS TANI ========== */}
             {activeNav === "kios" && (
-              <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div className="p-4 border-b border-slate-100 font-bold text-sm text-slate-800">
-                  Master Kios / Pelanggan Pertanian (Synced Accurate)
-                </div>
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
-                    <tr>
-                      <th className="px-4 py-3">Kode</th>
-                      <th className="px-4 py-3">Nama Kios</th>
-                      <th className="px-4 py-3">Kota</th>
-                      <th className="px-4 py-3 text-right">Limit Kredit</th>
-                      <th className="px-4 py-3 text-right">Saldo Piutang</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {kiosks.map((k) => (
-                      <tr key={k.id}>
-                        <td className="px-4 py-3 font-mono text-xs">{k.code}</td>
-                        <td className="px-4 py-3 font-semibold">{k.name}</td>
-                        <td className="px-4 py-3 text-xs">{k.city}</td>
-                        <td className="px-4 py-3 text-right">{formatIDR(k.credit_limit)}</td>
-                        <td className="px-4 py-3 text-right font-semibold text-rose-700">{formatIDR(k.ar_balance)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <KiosView
+                kiosks={kiosks}
+                orders={orders}
+                onRefresh={loadAllData}
+                onNotify={notify}
+              />
             )}
 
             {/* ========== TIM SALES ========== */}

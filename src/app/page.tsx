@@ -30,6 +30,7 @@ import TrendChart, { TrendPoint } from "@/components/TrendChart";
 import CreatePOModal from "@/components/CreatePOModal";
 import AccuratePanel from "@/components/AccuratePanel";
 import OrdersView from "@/components/OrdersView";
+import PenagihanView from "@/components/PenagihanView";
 
 type RoleType = "direktur" | "manager" | "sales" | "admin";
 type NavKey =
@@ -86,6 +87,7 @@ interface ExecDashboard {
 
 export default function SantaniSFAPage() {
   const [activeNav, setActiveNav] = useState<NavKey>("dashboard");
+  const [penagihanSubTab, setPenagihanSubTab] = useState<"piutang" | "setoran">("piutang");
   const [user, setUser] = useState<UserInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
@@ -93,7 +95,6 @@ export default function SantaniSFAPage() {
   // Data states
   const [dash, setDash] = useState<ExecDashboard | null>(null);
   const [orders, setOrders] = useState<any[]>([]);
-  const [invoices, setInvoices] = useState<any[]>([]);
   const [collections, setCollections] = useState<any[]>([]);
   const [payables, setPayables] = useState<any[]>([]);
   const [vendors, setVendors] = useState<any[]>([]);
@@ -126,7 +127,6 @@ export default function SantaniSFAPage() {
       const [
         dashRes,
         ordersRes,
-        invRes,
         colRes,
         apRes,
         vendRes,
@@ -140,7 +140,6 @@ export default function SantaniSFAPage() {
       ] = await Promise.all([
         apiFetch("/api/v1/dashboard/executive"),
         apiFetch("/api/v1/orders"),
-        apiFetch("/api/v1/invoices-ar"),
         apiFetch("/api/v1/cash-collections"),
         apiFetch("/api/v1/payables-ap"),
         apiFetch("/api/v1/vendors"),
@@ -154,7 +153,6 @@ export default function SantaniSFAPage() {
       ]);
       setDash(dashRes.data);
       setOrders(ordersRes.data || []);
-      setInvoices(invRes.data || []);
       setCollections(colRes.data || []);
       setPayables(apRes.data || []);
       setVendors(vendRes.data || []);
@@ -219,16 +217,6 @@ export default function SantaniSFAPage() {
     };
     init();
   }, [loadAllData, switchRole]);
-
-  const handleVerifyDeposit = async (id: number) => {
-    try {
-      await apiFetch(`/api/v1/cash-collections/${id}/verify`, { method: "POST" });
-      notify("Setoran tunai berhasil diverifikasi. Cash-In diperbarui.");
-      await loadAllData();
-    } catch (err: any) {
-      notify("Gagal verifikasi: " + err.message);
-    }
-  };
 
   const handleApproveAP = async (id: number) => {
     try {
@@ -394,8 +382,8 @@ export default function SantaniSFAPage() {
           </div>
         )}
 
-        {/* TOP HEADER (hidden on Pesanan because OrdersView has its own header) */}
-        {activeNav !== "pesanan" && (
+        {/* TOP HEADER (hidden on Pesanan & Penagihan because they have their own headers) */}
+        {activeNav !== "pesanan" && activeNav !== "penagihan" && (
         <header className="flex flex-wrap items-start justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">
@@ -463,7 +451,10 @@ export default function SantaniSFAPage() {
                       </div>
                     </div>
                     <button
-                      onClick={() => setActiveNav("penagihan")}
+                      onClick={() => {
+                        setPenagihanSubTab("setoran");
+                        setActiveNav("penagihan");
+                      }}
                       className="px-4 py-2 bg-[#0B1628] hover:bg-slate-800 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5"
                     >
                       Setoran Tunai <ArrowRight className="w-3.5 h-3.5" />
@@ -617,106 +608,18 @@ export default function SantaniSFAPage() {
               />
             )}
 
-            {/* ========== PENAGIHAN (AR) & SETORAN TUNAI ========== */}
+            {/* ========== PENAGIHAN, TEMPO & SETORAN TUNAI ========== */}
             {activeNav === "penagihan" && (
-              <div className="space-y-6">
-                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                  <div className="p-4 border-b border-slate-100 font-bold text-sm text-slate-800">
-                    Setoran Tunai &amp; Penerimaan Pembayaran Sales
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left">
-                      <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
-                        <tr>
-                          <th className="px-4 py-3">No Kwitansi</th>
-                          <th className="px-4 py-3">Sales</th>
-                          <th className="px-4 py-3">Kios</th>
-                          <th className="px-4 py-3">Tgl Terima</th>
-                          <th className="px-4 py-3 text-right">Nominal</th>
-                          <th className="px-4 py-3">Status Setoran</th>
-                          <th className="px-4 py-3 text-right">Aksi</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {collections.map((c) => (
-                          <tr key={c.id} className="hover:bg-slate-50">
-                            <td className="px-4 py-3 font-mono text-xs">{c.receipt_no}</td>
-                            <td className="px-4 py-3 font-medium">{c.sales?.name || "-"}</td>
-                            <td className="px-4 py-3 text-xs">{c.kiosk?.name || "-"}</td>
-                            <td className="px-4 py-3 text-xs">{formatDate(c.collected_at)}</td>
-                            <td className="px-4 py-3 text-right font-bold">{formatIDR(c.amount)}</td>
-                            <td className="px-4 py-3">
-                              <span
-                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                                  c.deposit_status === "verified"
-                                    ? "bg-emerald-50 text-emerald-700"
-                                    : "bg-rose-50 text-rose-700"
-                                }`}
-                              >
-                                {c.deposit_status === "held_by_sales" ? "Dipegang Sales" : c.deposit_status}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              {c.deposit_status !== "verified" && user?.role !== "sales" && (
-                                <button
-                                  onClick={() => handleVerifyDeposit(c.id)}
-                                  className="px-3 py-1.5 bg-[#0B1628] text-white text-xs font-semibold rounded-lg"
-                                >
-                                  Verifikasi Setoran
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                  <div className="p-4 border-b border-slate-100 font-bold text-sm text-slate-800">
-                    Daftar Piutang Kios (AR)
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left">
-                      <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
-                        <tr>
-                          <th className="px-4 py-3">Invoice</th>
-                          <th className="px-4 py-3">Kios</th>
-                          <th className="px-4 py-3">Jatuh Tempo</th>
-                          <th className="px-4 py-3 text-right">Total</th>
-                          <th className="px-4 py-3 text-right">Sisa Piutang</th>
-                          <th className="px-4 py-3">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {invoices.map((inv) => (
-                          <tr key={inv.id}>
-                            <td className="px-4 py-3 font-mono text-xs">{inv.invoice_no}</td>
-                            <td className="px-4 py-3 font-medium">{inv.kiosk?.name || "-"}</td>
-                            <td className="px-4 py-3 text-xs">{formatDate(inv.due_date)}</td>
-                            <td className="px-4 py-3 text-right">{formatIDR(inv.amount)}</td>
-                            <td className="px-4 py-3 text-right font-bold">{formatIDR(inv.remaining)}</td>
-                            <td className="px-4 py-3">
-                              <span
-                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                                  inv.status === "overdue"
-                                    ? "bg-rose-50 text-rose-700"
-                                    : inv.status === "paid"
-                                    ? "bg-emerald-50 text-emerald-700"
-                                    : "bg-amber-50 text-amber-700"
-                                }`}
-                              >
-                                {inv.status}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
+              <PenagihanView
+                key={penagihanSubTab}
+                orders={orders}
+                collections={collections}
+                currentUserName={user?.name || "Direktur (Super Admin)"}
+                initialSubTab={penagihanSubTab}
+                onOpenOrders={() => setActiveNav("pesanan")}
+                onRefresh={loadAllData}
+                onNotify={notify}
+              />
             )}
 
             {/* ========== HUTANG USAHA (AP) ========== */}

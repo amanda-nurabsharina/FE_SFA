@@ -36,6 +36,7 @@ import VendorView from "@/components/VendorView";
 import KiosView from "@/components/KiosView";
 import SalesView from "@/components/SalesView";
 import InventoryView from "@/components/InventoryView";
+import LaporanView from "@/components/LaporanView";
 
 type RoleType = "direktur" | "manager" | "sales" | "admin";
 type NavKey =
@@ -378,7 +379,7 @@ export default function SantaniSFAPage() {
         )}
 
         {/* TOP HEADER (hidden on custom views that have their own headers) */}
-        {!["pesanan", "penagihan", "hutang", "vendor", "kios", "sales", "inventori"].includes(activeNav) && (
+        {!["pesanan", "penagihan", "hutang", "vendor", "kios", "sales", "inventori", "laporan"].includes(activeNav) && (
         <header className="flex flex-wrap items-start justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">
@@ -713,20 +714,14 @@ export default function SantaniSFAPage() {
               </div>
             )}
 
-            {/* ========== LAPORAN ========== */}
+            {/* ========== LAPORAN & TARIK DATA ========== */}
             {activeNav === "laporan" && (
-              <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 space-y-4">
-                <h3 className="font-bold text-slate-900">Pusat Laporan Eksekutif</h3>
-                <p className="text-sm text-slate-600">
-                  Unduh rekap PO lengkap dengan Snapshot HPP, Estimasi Laba Kotor, dan status Accurate dalam format CSV/Excel.
-                </p>
-                <a
-                  href={`${API_URL}/api/v1/reports/sales.csv`}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl"
-                >
-                  <FileSpreadsheet className="w-4 h-4" /> Export Laporan PO &amp; Margin (.CSV)
-                </a>
-              </div>
+              <LaporanView
+                orders={orders}
+                payables={payables}
+                products={products}
+                salesTeam={salesTeam}
+              />
             )}
 
             {/* ========== ROLE & AKSES ========== */}

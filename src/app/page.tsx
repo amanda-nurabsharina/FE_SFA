@@ -23,11 +23,12 @@ import {
   Upload,
   Users,
   Wallet,
-  X,
 } from "lucide-react";
 import { API_URL, apiFetch, getToken, setToken } from "@/lib/api";
 import { formatDate, formatIDR, formatShortIDR } from "@/lib/format";
 import TrendChart, { TrendPoint } from "@/components/TrendChart";
+import CreatePOModal from "@/components/CreatePOModal";
+import AccuratePanel from "@/components/AccuratePanel";
 
 type RoleType = "direktur" | "manager" | "sales" | "admin";
 type NavKey =
@@ -107,10 +108,6 @@ export default function SantaniSFAPage() {
 
   // Create PO Modal
   const [showPOModal, setShowPOModal] = useState(false);
-  const [poKioskId, setPoKioskId] = useState("");
-  const [poProductId, setPoProductId] = useState("");
-  const [poQty, setPoQty] = useState("10");
-  const [poNotes, setPoNotes] = useState("");
 
   // APK Upload form
   const [apkVersion, setApkVersion] = useState("1.0.0");
@@ -222,27 +219,6 @@ export default function SantaniSFAPage() {
     init();
   }, [loadAllData, switchRole]);
 
-  const handleCreatePO = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!poKioskId || !poProductId) return;
-    try {
-      await apiFetch("/api/v1/orders", {
-        method: "POST",
-        body: JSON.stringify({
-          kiosk_id: Number(poKioskId),
-          notes: poNotes,
-          items: [{ product_id: Number(poProductId), qty: Number(poQty) || 1 }],
-        }),
-      });
-      setShowPOModal(false);
-      setPoNotes("");
-      notify("PO baru berhasil dibuat (Snapshot HPP tersimpan).");
-      await loadAllData();
-    } catch (err: any) {
-      notify("Gagal buat PO: " + err.message);
-    }
-  };
-
   const handleApprovePO = async (id: number) => {
     try {
       const res = await apiFetch(`/api/v1/orders/${id}/approve`, { method: "POST" });
@@ -250,6 +226,19 @@ export default function SantaniSFAPage() {
       await loadAllData();
     } catch (err: any) {
       notify("Gagal approve PO: " + err.message);
+    }
+  };
+
+  const handleUpdateOrderStatus = async (id: number, status: string) => {
+    try {
+      await apiFetch(`/api/v1/orders/${id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      notify(`Status PO diperbarui menjadi ${status}.`);
+      await loadAllData();
+    } catch (err: any) {
+      notify("Gagal ubah status PO: " + err.message);
     }
   };
 
@@ -280,26 +269,6 @@ export default function SantaniSFAPage() {
       await loadAllData();
     } catch (err: any) {
       notify("Sync Accurate gagal: " + err.message);
-    }
-  };
-
-  const handleSaveAccurateMode = async (mode: string) => {
-    try {
-      const res = await apiFetch("/api/v1/accurate/config", {
-        method: "PUT",
-        body: JSON.stringify({
-          mode,
-          company_db_name: accConfig?.company_db_name || "PT Santani Agro Perkasa",
-          desktop_username: accConfig?.desktop_username || "",
-          firebird_dsn: accConfig?.firebird_dsn || "",
-          client_id: accConfig?.client_id || "",
-          host: accConfig?.host || "",
-        }),
-      });
-      setAccConfig(res.data);
-      notify(res.test_message || "Konfigurasi Accurate diperbarui.");
-    } catch (err: any) {
-      notify("Gagal menyimpan config Accurate: " + err.message);
     }
   };
 
@@ -698,13 +667,29 @@ export default function SantaniSFAPage() {
                               <div className="text-[10px] text-sky-600 font-mono mt-0.5">{o.accurate_so_no}</div>
                             )}
                           </td>
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-4 py-3 text-right space-x-1.5">
                             {o.status === "pending_approval" && user?.role !== "sales" && (
                               <button
                                 onClick={() => handleApprovePO(o.id)}
                                 className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg"
                               >
                                 Approve &amp; Sync Accurate
+                              </button>
+                            )}
+                            {(o.status === "approved" || o.status === "synced_accurate") && user?.role !== "sales" && (
+                              <button
+                                onClick={() => handleUpdateOrderStatus(o.id, "shipped")}
+                                className="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-lg"
+                              >
+                                Kirim Gudang
+                              </button>
+                            )}
+                            {o.status === "shipped" && user?.role !== "sales" && (
+                              <button
+                                onClick={() => handleUpdateOrderStatus(o.id, "completed")}
+                                className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg"
+                              >
+                                Tandai Selesai
                               </button>
                             )}
                           </td>
@@ -1006,50 +991,7 @@ export default function SantaniSFAPage() {
             {/* ========== LOG, AUDIT & INTEGRASI ACCURATE ========== */}
             {activeNav === "audit" && (
               <div className="space-y-6">
-                <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
-                  <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                    <div>
-                      <h3 className="font-bold text-slate-900">Pengaturan Integrasi Accurate (Pluggable Adapter)</h3>
-                      <p className="text-xs text-slate-500">
-                        Mendukung <b>Mock Sandbox</b>, <b>Accurate Online (OAuth 2.0)</b>, maupun <b>Accurate 5 Desktop (Firebird/XML Bridge)</b>.
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={handleAccurateSync}
-                        className="px-3.5 py-2 bg-sky-600 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" /> Sync Sekarang
-                      </button>
-                      <a
-                        href={`${API_URL}/api/v1/accurate/export-xml`}
-                        className="px-3.5 py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5"
-                      >
-                        <Download className="w-3.5 h-3.5" /> Export XML Accurate 5
-                      </a>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {[
-                      { id: "mock", title: "Sandbox / Mock Mode", desc: "Aktif langsung untuk uji coba penuh tanpa kredensial live." },
-                      { id: "accurate_online", title: "Accurate Online (Cloud API)", desc: "Integrasi REST API OAuth 2.0 + X-Session-ID." },
-                      { id: "accurate_5_bridge", title: "Accurate 5 Desktop (Bridge)", desc: "Cocok untuk akun Desktop (seperti user MARTIN): XML SO & Firebird." },
-                    ].map((m) => (
-                      <button
-                        key={m.id}
-                        onClick={() => handleSaveAccurateMode(m.id)}
-                        className={`text-left p-4 rounded-xl border transition ${
-                          accConfig?.mode === m.id
-                            ? "border-sky-500 bg-sky-50/70 ring-1 ring-sky-500"
-                            : "border-slate-200 hover:bg-slate-50"
-                        }`}
-                      >
-                        <div className="font-bold text-sm text-slate-900">{m.title}</div>
-                        <div className="text-xs text-slate-500 mt-1">{m.desc}</div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <AccuratePanel accConfig={accConfig} onSaved={loadAllData} onNotify={notify} />
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
@@ -1242,88 +1184,17 @@ export default function SantaniSFAPage() {
           </>
         )}
 
-        {/* MODAL BUAT PO */}
+        {/* MODAL BUAT PO MULTI-ITEM */}
         {showPOModal && (
-          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-            <form
-              onSubmit={handleCreatePO}
-              className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-slate-900">Buat PO Baru (Snapshot HPP Otomatis)</h3>
-                <button type="button" onClick={() => setShowPOModal(false)}>
-                  <X className="w-5 h-5 text-slate-400" />
-                </button>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Pilih Kios</label>
-                <select
-                  value={poKioskId}
-                  onChange={(e) => setPoKioskId(e.target.value)}
-                  required
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
-                >
-                  <option value="">-- Pilih Kios --</option>
-                  {kiosks.map((k) => (
-                    <option key={k.id} value={k.id}>
-                      {k.name} ({k.city})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Pilih Produk Gudang</label>
-                <select
-                  value={poProductId}
-                  onChange={(e) => setPoProductId(e.target.value)}
-                  required
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
-                >
-                  <option value="">-- Pilih Produk --</option>
-                  {products.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} — {formatIDR(p.sell_price)} (Stok: {p.stock})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Jumlah (Qty)</label>
-                <input
-                  type="number"
-                  min={1}
-                  value={poQty}
-                  onChange={(e) => setPoQty(e.target.value)}
-                  required
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Catatan</label>
-                <input
-                  value={poNotes}
-                  onChange={(e) => setPoNotes(e.target.value)}
-                  placeholder="Contoh: Kirim dari Gudang Karawang"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowPOModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-[#0B1628] text-white text-xs font-semibold rounded-xl"
-                >
-                  Simpan PO
-                </button>
-              </div>
-            </form>
-          </div>
+          <CreatePOModal
+            kiosks={kiosks}
+            products={products}
+            onClose={() => setShowPOModal(false)}
+            onSuccess={async (msg) => {
+              notify(msg);
+              await loadAllData();
+            }}
+          />
         )}
       </main>
     </div>

@@ -35,6 +35,7 @@ import HutangView from "@/components/HutangView";
 import VendorView from "@/components/VendorView";
 import KiosView from "@/components/KiosView";
 import SalesView from "@/components/SalesView";
+import InventoryView from "@/components/InventoryView";
 
 type RoleType = "direktur" | "manager" | "sales" | "admin";
 type NavKey =
@@ -377,7 +378,7 @@ export default function SantaniSFAPage() {
         )}
 
         {/* TOP HEADER (hidden on custom views that have their own headers) */}
-        {!["pesanan", "penagihan", "hutang", "vendor", "kios", "sales"].includes(activeNav) && (
+        {!["pesanan", "penagihan", "hutang", "vendor", "kios", "sales", "inventori"].includes(activeNav) && (
         <header className="flex flex-wrap items-start justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">
@@ -658,54 +659,17 @@ export default function SantaniSFAPage() {
               />
             )}
 
-            {/* ========== INVENTORI GUDANG ========== */}
+            {/* ========== INVENTORI GUDANG SANTANI ========== */}
             {activeNav === "inventori" && (
-              <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-                  <div className="font-bold text-sm text-slate-800">Inventori Gudang &amp; Harga HPP (Accurate)</div>
-                  <button
-                    onClick={handleAccurateSync}
-                    className="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" /> Sync Stok Accurate
-                  </button>
-                </div>
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
-                    <tr>
-                      <th className="px-4 py-3">SKU</th>
-                      <th className="px-4 py-3">Produk</th>
-                      <th className="px-4 py-3">Gudang</th>
-                      <th className="px-4 py-3 text-right">Harga Jual</th>
-                      <th className="px-4 py-3 text-right">HPP</th>
-                      <th className="px-4 py-3 text-right">Stok</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {products.map((p) => {
-                      const low = p.stock <= p.min_stock;
-                      return (
-                        <tr key={p.id}>
-                          <td className="px-4 py-3 font-mono text-xs">{p.sku}</td>
-                          <td className="px-4 py-3 font-medium">{p.name}</td>
-                          <td className="px-4 py-3 text-xs text-slate-600">{p.warehouse_name}</td>
-                          <td className="px-4 py-3 text-right">{formatIDR(p.sell_price)}</td>
-                          <td className="px-4 py-3 text-right text-slate-500">{formatIDR(p.hpp)}</td>
-                          <td className="px-4 py-3 text-right">
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                                low ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"
-                              }`}
-                            >
-                              {p.stock} {p.unit} {low ? "(Rendah)" : ""}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <InventoryView
+                products={products}
+                orders={orders}
+                vendors={vendors}
+                userRole={user?.role}
+                onSyncAccurate={handleAccurateSync}
+                onRefresh={loadAllData}
+                onNotify={notify}
+              />
             )}
 
             {/* ========== LOG, AUDIT & INTEGRASI ACCURATE ========== */}

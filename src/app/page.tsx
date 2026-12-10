@@ -31,6 +31,7 @@ import CreatePOModal from "@/components/CreatePOModal";
 import AccuratePanel from "@/components/AccuratePanel";
 import OrdersView from "@/components/OrdersView";
 import PenagihanView from "@/components/PenagihanView";
+import HutangView from "@/components/HutangView";
 
 type RoleType = "direktur" | "manager" | "sales" | "admin";
 type NavKey =
@@ -218,16 +219,6 @@ export default function SantaniSFAPage() {
     init();
   }, [loadAllData, switchRole]);
 
-  const handleApproveAP = async (id: number) => {
-    try {
-      await apiFetch(`/api/v1/payables-ap/${id}/approve`, { method: "POST" });
-      notify("Pembayaran hutang usaha berhasil disetujui.");
-      await loadAllData();
-    } catch (err: any) {
-      notify("Gagal approve AP: " + err.message);
-    }
-  };
-
   const handleAccurateSync = async () => {
     try {
       const res = await apiFetch("/api/v1/accurate/sync", { method: "POST" });
@@ -382,8 +373,8 @@ export default function SantaniSFAPage() {
           </div>
         )}
 
-        {/* TOP HEADER (hidden on Pesanan & Penagihan because they have their own headers) */}
-        {activeNav !== "pesanan" && activeNav !== "penagihan" && (
+        {/* TOP HEADER (hidden on Pesanan, Penagihan & Hutang because they have their own headers) */}
+        {activeNav !== "pesanan" && activeNav !== "penagihan" && activeNav !== "hutang" && (
         <header className="flex flex-wrap items-start justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">
@@ -624,48 +615,14 @@ export default function SantaniSFAPage() {
 
             {/* ========== HUTANG USAHA (AP) ========== */}
             {activeNav === "hutang" && (
-              <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div className="p-4 border-b border-slate-100 font-bold text-sm text-slate-800">
-                  Hutang Usaha ke Vendor (AP)
-                </div>
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
-                    <tr>
-                      <th className="px-4 py-3">No Tagihan</th>
-                      <th className="px-4 py-3">Vendor</th>
-                      <th className="px-4 py-3">Jatuh Tempo</th>
-                      <th className="px-4 py-3 text-right">Sisa Hutang</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3 text-right">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {payables.map((ap) => (
-                      <tr key={ap.id}>
-                        <td className="px-4 py-3 font-mono text-xs">{ap.bill_no}</td>
-                        <td className="px-4 py-3 font-medium">{ap.vendor?.name || "-"}</td>
-                        <td className="px-4 py-3 text-xs">{formatDate(ap.due_date)}</td>
-                        <td className="px-4 py-3 text-right font-bold">{formatIDR(ap.remaining)}</td>
-                        <td className="px-4 py-3">
-                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700">
-                            {ap.status}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          {ap.status !== "paid" && (user?.role === "direktur" || user?.role === "manager") && (
-                            <button
-                              onClick={() => handleApproveAP(ap.id)}
-                              className="px-3 py-1.5 bg-emerald-600 text-white text-xs font-semibold rounded-lg"
-                            >
-                              Approve Bayar
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <HutangView
+                payables={payables}
+                vendors={vendors}
+                userRole={user?.role}
+                onSyncAccurate={handleAccurateSync}
+                onRefresh={loadAllData}
+                onNotify={notify}
+              />
             )}
 
             {/* ========== MASTER VENDOR ========== */}

@@ -37,6 +37,7 @@ import KiosView from "@/components/KiosView";
 import SalesView from "@/components/SalesView";
 import InventoryView from "@/components/InventoryView";
 import LaporanView from "@/components/LaporanView";
+import RoleView from "@/components/RoleView";
 
 type RoleType = "direktur" | "manager" | "sales" | "admin";
 type NavKey =
@@ -379,7 +380,7 @@ export default function SantaniSFAPage() {
         )}
 
         {/* TOP HEADER (hidden on custom views that have their own headers) */}
-        {!["pesanan", "penagihan", "hutang", "vendor", "kios", "sales", "inventori", "laporan"].includes(activeNav) && (
+        {!["pesanan", "penagihan", "hutang", "vendor", "kios", "sales", "inventori", "laporan", "role"].includes(activeNav) && (
         <header className="flex flex-wrap items-start justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">
@@ -724,35 +725,13 @@ export default function SantaniSFAPage() {
               />
             )}
 
-            {/* ========== ROLE & AKSES ========== */}
+            {/* ========== ROLE & AKSES PENGGUNA ========== */}
             {activeNav === "role" && (
-              <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div className="p-4 border-b border-slate-100 font-bold text-sm text-slate-800">
-                  Manajemen Pengguna &amp; Role (RBAC)
-                </div>
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
-                    <tr>
-                      <th className="px-4 py-3">Nama</th>
-                      <th className="px-4 py-3">Email</th>
-                      <th className="px-4 py-3">Role</th>
-                      <th className="px-4 py-3">Wilayah</th>
-                      <th className="px-4 py-3 text-right">Target Bulanan</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {usersList.map((u) => (
-                      <tr key={u.id}>
-                        <td className="px-4 py-3 font-semibold">{u.name}</td>
-                        <td className="px-4 py-3 text-xs font-mono">{u.email}</td>
-                        <td className="px-4 py-3 uppercase text-xs font-bold text-sky-700">{u.role}</td>
-                        <td className="px-4 py-3 text-xs">{u.region}</td>
-                        <td className="px-4 py-3 text-right">{u.monthly_target > 0 ? formatIDR(u.monthly_target) : "-"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <RoleView
+                users={usersList}
+                onRefresh={loadAllData}
+                onNotify={notify}
+              />
             )}
 
             {/* ========== DISTRIBUSI & UNDUH APK SALES (ZERO-SETUP GO-LIVE) ========== */}

@@ -34,6 +34,7 @@ import PenagihanView from "@/components/PenagihanView";
 import HutangView from "@/components/HutangView";
 import VendorView from "@/components/VendorView";
 import KiosView from "@/components/KiosView";
+import SalesView from "@/components/SalesView";
 
 type RoleType = "direktur" | "manager" | "sales" | "admin";
 type NavKey =
@@ -376,7 +377,7 @@ export default function SantaniSFAPage() {
         )}
 
         {/* TOP HEADER (hidden on custom views that have their own headers) */}
-        {!["pesanan", "penagihan", "hutang", "vendor", "kios"].includes(activeNav) && (
+        {!["pesanan", "penagihan", "hutang", "vendor", "kios", "sales"].includes(activeNav) && (
         <header className="flex flex-wrap items-start justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">
@@ -647,31 +648,14 @@ export default function SantaniSFAPage() {
               />
             )}
 
-            {/* ========== TIM SALES ========== */}
+            {/* ========== TIM SALES & ANALITIK PERFORMA ========== */}
             {activeNav === "sales" && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                {salesTeam.map((s) => {
-                  const pct = s.monthly_target > 0 ? Math.round((s.omzet_month / s.monthly_target) * 100) : 0;
-                  return (
-                    <div key={s.id} className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
-                      <div className="font-bold text-slate-900">{s.name}</div>
-                      <div className="text-xs text-slate-500 mb-3">{s.region} · {s.phone}</div>
-                      <div className="text-xl font-bold text-sky-700">{formatIDR(s.omzet_month)}</div>
-                      <div className="text-xs text-slate-500 mb-2">
-                        Target {formatShortIDR(s.monthly_target)} ({pct}%) · {s.po_count} PO · {s.visits_month} Kunjungan GPS
-                      </div>
-                      <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden mb-3">
-                        <div className="bg-sky-500 h-full rounded-full" style={{ width: `${Math.min(100, pct)}%` }} />
-                      </div>
-                      {s.cash_held > 0 && (
-                        <div className="text-xs bg-rose-50 text-rose-700 px-3 py-1.5 rounded-lg font-semibold">
-                          Kas Tunai Dipegang: {formatIDR(s.cash_held)}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+              <SalesView
+                salesTeam={salesTeam}
+                orders={orders}
+                onRefresh={loadAllData}
+                onNotify={notify}
+              />
             )}
 
             {/* ========== INVENTORI GUDANG ========== */}

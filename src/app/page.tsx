@@ -32,6 +32,7 @@ import AccuratePanel from "@/components/AccuratePanel";
 import OrdersView from "@/components/OrdersView";
 import PenagihanView from "@/components/PenagihanView";
 import HutangView from "@/components/HutangView";
+import VendorView from "@/components/VendorView";
 
 type RoleType = "direktur" | "manager" | "sales" | "admin";
 type NavKey =
@@ -373,8 +374,8 @@ export default function SantaniSFAPage() {
           </div>
         )}
 
-        {/* TOP HEADER (hidden on Pesanan, Penagihan & Hutang because they have their own headers) */}
-        {activeNav !== "pesanan" && activeNav !== "penagihan" && activeNav !== "hutang" && (
+        {/* TOP HEADER (hidden on Pesanan, Penagihan, Hutang & Vendor because they have their own headers) */}
+        {activeNav !== "pesanan" && activeNav !== "penagihan" && activeNav !== "hutang" && activeNav !== "vendor" && (
         <header className="flex flex-wrap items-start justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">
@@ -627,33 +628,12 @@ export default function SantaniSFAPage() {
 
             {/* ========== MASTER VENDOR ========== */}
             {activeNav === "vendor" && (
-              <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div className="p-4 border-b border-slate-100 font-bold text-sm text-slate-800">
-                  Master Vendor / Supplier (Synced Accurate)
-                </div>
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
-                    <tr>
-                      <th className="px-4 py-3">Kode</th>
-                      <th className="px-4 py-3">Nama Vendor</th>
-                      <th className="px-4 py-3">Kategori</th>
-                      <th className="px-4 py-3">Kontak</th>
-                      <th className="px-4 py-3 text-right">Saldo AP</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {vendors.map((v) => (
-                      <tr key={v.id}>
-                        <td className="px-4 py-3 font-mono text-xs">{v.code}</td>
-                        <td className="px-4 py-3 font-semibold">{v.name}</td>
-                        <td className="px-4 py-3 text-xs">{v.category}</td>
-                        <td className="px-4 py-3 text-xs">{v.contact_name} · {v.phone}</td>
-                        <td className="px-4 py-3 text-right font-semibold">{formatIDR(v.ap_balance)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <VendorView
+                vendors={vendors}
+                payables={payables}
+                onRefresh={loadAllData}
+                onNotify={notify}
+              />
             )}
 
             {/* ========== MASTER KIOS ========== */}
